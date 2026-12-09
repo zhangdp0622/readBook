@@ -118,7 +118,7 @@ struct TextReaderView: View {
                 .presentationDetents([.medium])
             }
             // 朗读进度驱动滚动：currentParagraph 变化就滚过去
-            .onChange(of: speech.currentParagraph) { newIndex in
+            .onChange(of: speech.currentParagraph) { _, newIndex in
                 if speech.isSpeaking {
                     scrollProxy?.scrollTo(newIndex, anchor: .top)
                 }
@@ -129,7 +129,7 @@ struct TextReaderView: View {
                     jump(to: currentParagraph + 1, animated: true)
                 }
             }
-            .onChange(of: autoPageInterval) { newInterval in
+            .onChange(of: autoPageInterval) { _, newInterval in
                 autoPageTimer = Timer.publish(every: newInterval, on: .main, in: .common).autoconnect()
             }
             .onDisappear {

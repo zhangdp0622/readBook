@@ -131,7 +131,7 @@ private struct PdfViewWrapper: UIViewRepresentable {
                   let page = view.currentPage,
                   let pdfDoc = view.document
             else { return }
-            let index = pdfDoc.index(of: page) + 1
+            let index = pdfDoc.index(for: page) + 1
             if index != coordinator.currentPage { coordinator.currentPage = index }
         }
 
@@ -144,7 +144,9 @@ private struct PdfViewWrapper: UIViewRepresentable {
 
     func updateUIView(_ uiView: PDFView, context: Context) {
         // 只在外部页码变化且当前页不一致时跳转，避免滚动时反复拉回
-        guard uiView.currentPage?.pageIndex != currentPage - 1,
+        // PDFPage 没有 pageIndex 属性，用 document.index(for:) 取索引
+        let currentIndex = uiView.currentPage.flatMap { document.index(for: $0) }
+        guard currentIndex != currentPage - 1,
               currentPage >= 1, currentPage <= document.pageCount,
               let page = document.page(at: currentPage - 1)
         else { return }
