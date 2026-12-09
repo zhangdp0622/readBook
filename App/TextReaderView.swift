@@ -254,71 +254,13 @@ private struct ReaderSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("朗读音色") {
-                    VoiceRolePicker()
-                    VoicePreviewRow()
-                }
-
-                Section("字体") {
-                    Picker("字体族", selection: $settings.fontFamily) {
-                        ForEach(FontFamily.allCases) { family in
-                            Text(family.rawValue).tag(family)
-                        }
-                    }
-                    HStack {
-                        Image(systemName: "textformat.size.smaller")
-                        Slider(value: $settings.fontSize, in: 12...40, step: 1)
-                        Image(systemName: "textformat.size.larger")
-                    }
-                    Text("静夜思 · 床前明月光，疑是地上霜。")
-                        .font(settings.fontFamily.font(size: CGFloat(min(settings.fontSize, 24))))
-                        .padding(.vertical, 4)
-                }
-
-                Section("行距") {
-                    Slider(value: $settings.lineSpacing, in: 0...24, step: 1)
-                }
-
-                Section("背景颜色") {
-                    Picker("预设", selection: $settings.presetID) {
-                        ForEach(BackgroundPreset.presets) { preset in
-                            Text(preset.name).tag(preset.id)
-                        }
-                    }
-                    Toggle("使用自定义背景色", isOn: $settings.useCustomBackground)
-                    ColorPicker("自定义颜色", selection: Binding(
-                        get: { settings.customBackground?.color ?? settings.effectiveBackground },
-                        set: { newColor in
-                            settings.customBackground = CodableColor(newColor)
-                            settings.useCustomBackground = true
-                        }
-                    ))
-                }
-
-                Section("背景图片") {
-                    PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                        Label("从相册选择图片", systemImage: "photo")
-                    }
-                    if settings.backgroundImageURL != nil {
-                        Button(role: .destructive) {
-                            settings.clearBackgroundImage()
-                        } label: {
-                            Label("移除背景图片", systemImage: "photo.slash")
-                        }
-                        VStack(alignment: .leading) {
-                            Text("遮罩深度：\(Int(settings.imageDim * 100))%")
-                            Slider(value: $settings.imageDim, in: 0...0.8, step: 0.05)
-                        }
-                    }
-                }
-
-                Section("自动翻页") {
-                    AutoPageIntervalRow()
-                }
-
-                Section {
-                    Button("恢复默认") { settings.reset() }
-                }
+                voiceSection
+                fontSection
+                spacingSection
+                backgroundSection
+                backgroundImageSection
+                autoPageSection
+                resetSection
             }
             .navigationTitle("阅读设置")
             .navigationBarTitleDisplayMode(.inline)
@@ -327,7 +269,7 @@ private struct ReaderSettingsView: View {
                     Button("完成") { dismiss() }
                 }
             }
-            .onChange(of: selectedPhoto) { newItem in
+            .onChange(of: selectedPhoto) { _, newItem in
                 guard let newItem else { return }
                 Task {
                     guard let data = try? await newItem.loadTransferable(type: Data.self),
@@ -343,6 +285,88 @@ private struct ReaderSettingsView: View {
                     settings.backgroundImageName = name
                 }
             }
+        }
+    }
+
+    // MARK: 分段（拆开避免 body 类型检查超时）
+
+    private var voiceSection: some View {
+        Section("朗读音色") {
+            VoiceRolePicker()
+            VoicePreviewRow()
+        }
+    }
+
+    private var fontSection: some View {
+        Section("字体") {
+            Picker("字体族", selection: $settings.fontFamily) {
+                ForEach(FontFamily.allCases) { family in
+                    Text(family.rawValue).tag(family)
+                }
+            }
+            HStack {
+                Image(systemName: "textformat.size.smaller")
+                Slider(value: $settings.fontSize, in: 12...40, step: 1)
+                Image(systemName: "textformat.size.larger")
+            }
+            Text("静夜思 · 床前明月光，疑是地上霜。")
+                .font(settings.fontFamily.font(size: CGFloat(min(settings.fontSize, 24))))
+                .padding(.vertical, 4)
+        }
+    }
+
+    private var spacingSection: some View {
+        Section("行距") {
+            Slider(value: $settings.lineSpacing, in: 0...24, step: 1)
+        }
+    }
+
+    private var backgroundSection: some View {
+        Section("背景颜色") {
+            Picker("预设", selection: $settings.presetID) {
+                ForEach(BackgroundPreset.presets) { preset in
+                    Text(preset.name).tag(preset.id)
+                }
+            }
+            Toggle("使用自定义背景色", isOn: $settings.useCustomBackground)
+            ColorPicker("自定义颜色", selection: Binding(
+                get: { settings.customBackground?.color ?? settings.effectiveBackground },
+                set: { newColor in
+                    settings.customBackground = CodableColor(newColor)
+                    settings.useCustomBackground = true
+                }
+            ))
+        }
+    }
+
+    private var backgroundImageSection: some View {
+        Section("背景图片") {
+            PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                Label("从相册选择图片", systemImage: "photo")
+            }
+            if settings.backgroundImageURL != nil {
+                Button(role: .destructive) {
+                    settings.clearBackgroundImage()
+                } label: {
+                    Label("移除背景图片", systemImage: "photo.slash")
+                }
+                VStack(alignment: .leading) {
+                    Text("遮罩深度：\(Int(settings.imageDim * 100))%")
+                    Slider(value: $settings.imageDim, in: 0...0.8, step: 0.05)
+                }
+            }
+        }
+    }
+
+    private var autoPageSection: some View {
+        Section("自动翻页") {
+            AutoPageIntervalRow()
+        }
+    }
+
+    private var resetSection: some View {
+        Section {
+            Button("恢复默认") { settings.reset() }
         }
     }
 }
@@ -373,84 +397,94 @@ private struct VoiceRolePicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("角色预设").font(.caption).foregroundStyle(Color.secondary)
-
-            // 角色网格
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
-                ForEach(VoiceRole.allCases) { role in
-                    Button {
-                        speech.applyRole(role)
-                    } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: role.icon)
-                                .font(.title3)
-                            Text(role.rawValue)
-                                .font(.caption)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(speech.role == role ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.08))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(speech.role == role ? Color.accentColor : Color.clear, lineWidth: 1.5)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("音色预设：\(role.rawValue)")
-                }
-            }
-
+            roleGrid
             Text(speech.role.hint)
                 .font(.caption2)
                 .foregroundStyle(Color.secondary)
-
-            // 音调
-            VStack(alignment: .leading) {
-                HStack {
-                    Text("音调")
-                    Spacer()
-                    Text(String(format: "%.2f", speech.pitchOverride ?? speech.role.pitch))
-                        .foregroundStyle(Color.secondary)
-                        .monospacedDigit()
-                }
-                Slider(
-                    value: Binding(
-                        get: { speech.pitchOverride ?? speech.role.pitch },
-                        set: { speech.pitchOverride = $0 }
-                    ),
-                    in: 0.5...2.0,
-                    step: 0.05
-                )
-            }
-
-            // 语速
-            VStack(alignment: .leading) {
-                HStack {
-                    Text("语速")
-                    Spacer()
-                    Text(String(format: "%.2f×", speech.rateFactor))
-                        .foregroundStyle(Color.secondary)
-                        .monospacedDigit()
-                }
-                Slider(value: $speech.rateFactor, in: 0.6...1.6, step: 0.05)
-            }
-
-            // 声音来源
-            if !voices.isEmpty {
-                Picker("系统声音", selection: $speech.voiceIdentifier) {
-                    Text("自动匹配（按角色性别）").tag(nil as String?)
-                    ForEach(voices) { voice in
-                        Text(voice.displayName).tag(voice.identifier as String?)
-                    }
-                }
-            } else {
-                Text("未找到中文声音，请使用系统默认朗读")
-                    .font(.caption2)
-                    .foregroundStyle(Color.secondary)
-            }
+            pitchControl
+            rateControl
+            voiceSourceControl
         }
         .padding(.vertical, 4)
+    }
+
+    // MARK: 分段（拆开避免 body 类型检查超时）
+
+    private var roleGrid: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
+            ForEach(VoiceRole.allCases) { role in
+                Button {
+                    speech.applyRole(role)
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: role.icon)
+                            .font(.title3)
+                        Text(role.rawValue)
+                            .font(.caption)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(speech.role == role ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.08))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(speech.role == role ? Color.accentColor : Color.clear, lineWidth: 1.5)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("音色预设：\(role.rawValue)")
+            }
+        }
+    }
+
+    private var pitchControl: some View {
+        VStack(alignment: .leading) {
+            HStack {
+                Text("音调")
+                Spacer()
+                Text(String(format: "%.2f", speech.pitchOverride ?? speech.role.pitch))
+                    .foregroundStyle(Color.secondary)
+                    .monospacedDigit()
+            }
+            Slider(
+                value: Binding(
+                    get: { speech.pitchOverride ?? speech.role.pitch },
+                    set: { speech.pitchOverride = $0 }
+                ),
+                in: 0.5...2.0,
+                step: 0.05
+            )
+        }
+    }
+
+    private var rateControl: some View {
+        VStack(alignment: .leading) {
+            HStack {
+                Text("语速")
+                Spacer()
+                Text(String(format: "%.2f×", speech.rateFactor))
+                    .foregroundStyle(Color.secondary)
+                    .monospacedDigit()
+            }
+            Slider(value: $speech.rateFactor, in: 0.6...1.6, step: 0.05)
+        }
+    }
+
+    @ViewBuilder
+    private var voiceSourceControl: some View {
+        if !voices.isEmpty {
+            Picker("系统声音", selection: $speech.voiceIdentifier) {
+                Text("自动匹配（按角色性别）").tag(nil as String?)
+                ForEach(voices) { voice in
+                    Text(voice.displayName).tag(voice.identifier as String?)
+                }
+            }
+        } else {
+            Text("未找到中文声音，请使用系统默认朗读")
+                .font(.caption2)
+                .foregroundStyle(Color.secondary)
+        }
     }
 }
 

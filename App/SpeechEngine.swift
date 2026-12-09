@@ -285,7 +285,6 @@ struct VoiceOption: Identifiable, Hashable {
 
 // MARK: - 朗读引擎
 
-@MainActor
 final class SpeechEngine: NSObject, ObservableObject {
     @Published private(set) var isSpeaking = false
     @Published private(set) var currentParagraph = 0
@@ -465,11 +464,12 @@ final class SpeechEngine: NSObject, ObservableObject {
 // MARK: - AVSpeechSynthesizerDelegate
 
 extension SpeechEngine: AVSpeechSynthesizerDelegate {
-    nonisolated func speechSynthesizer(
+    func speechSynthesizer(
         _ synthesizer: AVSpeechSynthesizer,
         didFinish utterance: AVSpeechUtterance
     ) {
-        Task { @MainActor [weak self] in
+        // AVSpeech 代理回调在后台线程，UI 状态更新切回主线程
+        DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             if self.isPreviewing {
                 self.isPreviewing = false
@@ -484,11 +484,11 @@ extension SpeechEngine: AVSpeechSynthesizerDelegate {
         }
     }
 
-    nonisolated func speechSynthesizer(
+    func speechSynthesizer(
         _ synthesizer: AVSpeechSynthesizer,
         didCancel utterance: AVSpeechUtterance
     ) {
-        Task { @MainActor [weak self] in
+        DispatchQueue.main.async { [weak self] in
             self?.isSpeaking = false
         }
     }
