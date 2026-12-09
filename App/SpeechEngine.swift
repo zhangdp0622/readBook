@@ -1,3 +1,7 @@
+import Foundation
+import Combine
+import AVFoundation
+
 // MARK: - 角色音色预设
 
 enum VoiceRole: String, CaseIterable, Identifiable {
